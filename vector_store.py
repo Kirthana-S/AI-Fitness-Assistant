@@ -20,27 +20,29 @@ collection = client.get_or_create_collection(
 )
 
 
-def store_documents(chunks, embeddings):
+def get_existing_ids(ids):
+    """Return IDs that already exist in ChromaDB."""
 
-    # Create unique IDs for each chunk
-    ids = [f"fitness_{i}" for i in range(len(chunks))]
+    results = collection.get(ids=ids)
 
-    # Add documents and embeddings to ChromaDB
+    return set(results["ids"])
+
+
+def store_documents(chunks, embeddings, ids, source):
+    """Store document chunks with unique IDs and source metadata."""
+
     collection.upsert(
         ids=ids,
         documents=chunks,
         embeddings=embeddings,
         metadatas=[
-            {"source": "fitness_fundamentals.txt"}
+            {"source": source}
             for _ in chunks
         ]
     )
 
-    print("Documents stored successfully!")
-    print("Total documents:", collection.count())
-
-
-
+    print(f"Stored documents from: {source}")
+    print("Total documents in collection:", collection.count())
 
 EMBEDDING_MODEL = "text-embedding-3-small"
 
@@ -60,6 +62,16 @@ def search_documents(question, n_results=3):
         query_embeddings=[question_embedding],
         n_results=n_results
     )
+
+    # Calculate similarity from ChromaDB distances
+    distances = results.get("distances", [[]])[0]
+
+    similarities = [
+        1 / (1 + distance)
+        for distance in distances
+    ]
+
+    results["similarities"] = [similarities]
 
     return results
 

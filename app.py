@@ -155,10 +155,92 @@ if user_input:
 
         with st.spinner("Thinking..."):
 
+            
+            
             try:
+                # STEP 1: Retrieve relevant fitness knowledge
+                try:
+                    results = search_documents(user_input, n_results=3)
+
+                    retrieved_docs = results.get("documents", [[]])[0]
+                    retrieved_sources = results.get("metadatas", [[]])[0]
+                    similarity_scores = results.get("similarities", [[]])[0]
+
+                    RELEVANCE_THRESHOLD = 0.45
+
+                    filtered_results = [
+                        (doc, source, score)
+                        for doc, source, score in zip(
+                            retrieved_docs,
+                            retrieved_sources,
+                            similarity_scores
+                        )
+                        if score >= RELEVANCE_THRESHOLD
+                    ]
+
+                    retrieved_docs = [item[0] for item in filtered_results]
+                    retrieved_sources = [item[1] for item in filtered_results]
+                    similarity_scores = [item[2] for item in filtered_results]
+
+                except Exception as retrieval_error:
+                    st.warning(
+                        "Knowledge retrieval is temporarily unavailable. "
+                        "I'll answer using general knowledge."
+                    )
+
+                    retrieved_docs = []
+                    retrieved_sources = []
+                    similarity_scores = []
+
+                # STEP 2: Display knowledge sources
+                with st.expander("Knowledge sources"):
+                    if retrieved_docs:
+                        for i, document in enumerate(retrieved_docs):
+                            source = retrieved_sources[i].get(
+                                "source", "Unknown"
+                            )
+                            score = similarity_scores[i]
+
+                            st.caption(
+                                f"Source: {source} | "
+                                f"Relevance score: {score:.4f}"
+                            )
+                    else:
+                        st.caption("No relevant knowledge sources found.")
+
+                # STEP 3: Construct retrieved context
+                rag_context = "\n\n".join(retrieved_docs)
+
+                # STEP 4: Prepare instructions
+                if rag_context:
+                    knowledge_instruction = f"""
+                    Retrieved fitness knowledge:
+                    {rag_context}
+
+                    Use this information when relevant.
+                    You may also use your general knowledge.
+                    """
+                else:
+                    knowledge_instruction = """
+                    No sufficiently relevant documents were found
+                    in the fitness knowledge base.
+
+                    Answer using your general knowledge where appropriate.
+                    Do not claim that the knowledge base supports your answer.
+                    """
+
+                rag_instructions = f"""
+                {SYSTEM_PROMPT}
+
+                {fitness_profile}
+
+                {knowledge_instruction}
+                """
+
+                # STEP 5: Generate AI response
                 response = client.responses.create(
                     model="gpt-6-luna",
-                    instructions=SYSTEM_PROMPT + "\n" + fitness_profile,
+                    instructions=rag_instructions,
                     input=st.session_state.messages,
                     max_output_tokens=600
                 )
@@ -176,5 +258,6 @@ if user_input:
 
             except OpenAIError as e:
                 st.error(f"OpenAI API error: {e}")
-                st.session_state.messages.pop()
 
+            except Exception as e:
+                st.error(f"Unexpected application error: {e}")
