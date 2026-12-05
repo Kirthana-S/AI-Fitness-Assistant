@@ -28,7 +28,7 @@ The assistant also incorporates user profiling and body-confidence guidance to s
 
 ### AI Conversation
 
-![AI Fitness Assistant AI Convo](screenshots/AI convo.png)
+![AI Fitness Assistant AI Convo](screenshots/chat_example.png)
 
 
 - **AI-powered conversations:** Ask fitness-related questions using natural language.
