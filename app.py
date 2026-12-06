@@ -16,8 +16,95 @@ st.set_page_config(
     layout="centered"
 )
 
+
+# ----------------------------------
+# CUSTOM UI STYLING
+# ----------------------------------
+
+st.markdown("""
+<style>
+
+/* Main application background */
+.stApp {
+    background-color: #141619;
+}
+
+/* Sidebar background */
+section[data-testid="stSidebar"] {
+    background-color: #1C2024;
+    border-right: 1px solid #30363D;
+}
+
+/* Main heading */
+h1 {
+    color: #E8EDF2;
+    font-weight: 700;
+}
+
+/* Section headings */
+h2, h3 {
+    color: #CDB4DB;
+}
+
+/* General text */
+.stMarkdown p {
+    line-height: 1.7;
+}
+
+/* Buttons */
+.stButton > button {
+    border-radius: 10px;
+    border: 1px solid #A8DADC;
+    transition: 0.2s ease;
+}
+
+.stButton > button:hover {
+    border-color: #CDB4DB;
+    color: #CDB4DB;
+}
+
+/* Chat input */
+[data-testid="stChatInput"] {
+    border: 1px solid #52676A;
+    border-radius: 12px;
+}
+
+/* Expanders */
+[data-testid="stExpander"] {
+    border: 1px solid #343B40;
+    border-radius: 10px;
+}
+
+/* Slider accent */
+.stSlider [data-baseweb="slider"] div[role="slider"] {
+    background-color: #A8DADC;
+}
+
+/* Subtle separators */
+hr {
+    border-color: #343B40;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
 st.title("💪 AI Fitness Assistant")
-st.write("Your personalised AI-powered fitness companion.")
+
+st.markdown(
+    """
+    <p style="
+        color: #A8DADC;
+        font-size: 17px;
+        margin-top: -10px;
+    ">
+        Your personalised AI-powered fitness companion.
+    </p>
+    """,
+    unsafe_allow_html=True
+)
+
+st.divider()
 
 # Check API key
 api_key = os.getenv("OPENAI_API_KEY")
@@ -59,15 +146,30 @@ Guidelines:
 # FITNESS PROFILE
 # ----------------------------------
 
-st.sidebar.title("🏋️ Fitness Profile")
-st.sidebar.write("Tell your assistant about your goals.")
+
+st.sidebar.markdown(
+    """
+    <div style="padding: 8px 0 14px 0;">
+        <h3 style="color: #A8DADC; margin-bottom: 5px;">
+            🏋️ Fitness Profile
+        </h3>
+        <p style="color: #AEB8C2; font-size: 13px;">
+            Personalise your fitness experience.
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+st.sidebar.divider()
+
 
 goal = st.sidebar.selectbox(
     "Your fitness goal",
     [
         "Build muscle",
         "Lose weight",
-        "Gain Weight",
+        "Gain weight",
         "Improve strength",
         "Improve endurance",
         "General fitness"
@@ -126,10 +228,67 @@ Workout duration: {session_duration}
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
-
+    
+st.sidebar.divider()
+st.sidebar.caption("Conversation settings")
 if st.sidebar.button("Clear conversation"):
     st.session_state.messages = []
     st.rerun()
+
+
+# ----------------------------------
+# WELCOME SCREEN
+# ----------------------------------
+
+if not st.session_state.messages:
+
+    with st.container(border=True):
+
+        st.markdown(
+            """
+            <div style="text-align: center; padding: 12px 5px;">
+                <div style="font-size: 38px;">🌿</div>
+                <h3 style="color: #A8DADC;">
+                    Welcome to your fitness journey!
+                </h3>
+                <p style="color: #B8C0C8;">
+                    Ask me about workouts, nutrition, recovery
+                    or building a positive relationship with your body.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        st.markdown("##### ✨ Explore what I can help you with")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            if st.button("💪 Workout planning", use_container_width=True):
+                st.session_state.suggested_prompt = (
+                    "Help me create a workout routine based on my fitness profile."
+                )
+                st.rerun()
+
+            if st.button("💗 Body confidence", use_container_width=True):
+                st.session_state.suggested_prompt = (
+                    "How can I build body confidence while working towards my fitness goals?"
+                )
+                st.rerun()
+
+        with col2:
+            if st.button("🥗 Nutrition guidance", use_container_width=True):
+                st.session_state.suggested_prompt = (
+                    "Explain how I can improve my nutrition for my fitness goals."
+                )
+                st.rerun()
+
+            if st.button("😴 Recovery & sleep", use_container_width=True):
+                st.session_state.suggested_prompt = (
+                    "How important are recovery and sleep for fitness progress?"
+                )
+                st.rerun()
 
 # Display conversation history
 for message in st.session_state.messages:
@@ -140,7 +299,13 @@ for message in st.session_state.messages:
 # CHAT INPUT
 # ----------------------------------
 
-user_input = st.chat_input("Ask your fitness question...")
+
+typed_input = st.chat_input("Ask your fitness question...")
+
+suggested_input = st.session_state.pop("suggested_prompt", None)
+
+user_input = suggested_input or typed_input
+
 
 if user_input:
 
@@ -242,22 +407,40 @@ if user_input:
                     model="gpt-6-luna",
                     instructions=rag_instructions,
                     input=st.session_state.messages,
-                    max_output_tokens=600
+                    max_output_tokens=2000
                 )
 
+                # Extract AI response
                 ai_response = response.output_text
 
-                st.markdown(ai_response)
+                # Check whether the API returned a complete text response
+                if not ai_response or not ai_response.strip():
 
-                st.session_state.messages.append(
-                    {
-                        "role": "assistant",
-                        "content": ai_response
-                    }
-                )
+                    if response.status == "incomplete":
+                        reason = getattr(response.incomplete_details, "reason", "unknown")
+
+                        st.warning(
+                            f"The response could not be completed. Reason: {reason}. "
+                            "Please try asking a shorter or more specific question."
+                        )
+                    else:
+                        st.warning(
+                            "I couldn't generate a response this time. Please try again."
+                        )
+
+                else:
+                    st.markdown(ai_response)
+
+                    st.session_state.messages.append(
+                        {
+                            "role": "assistant",
+                            "content": ai_response
+                        }
+                    )
 
             except OpenAIError as e:
                 st.error(f"OpenAI API error: {e}")
 
             except Exception as e:
                 st.error(f"Unexpected application error: {e}")
+
