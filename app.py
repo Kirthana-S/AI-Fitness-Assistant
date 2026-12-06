@@ -1,22 +1,19 @@
-
 import streamlit as st
 import os
 from dotenv import load_dotenv
 
-# Load local environment variables
+# ----------------------------------
+# CONFIGURATION AND API CONNECTION
+# ----------------------------------
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-# Read API key from Streamlit Cloud or local environment
 try:
-    api_key = st.secrets.get(
-        "OPENAI_API_KEY",
-        os.getenv("OPENAI_API_KEY")
-    )
+    api_key = st.secrets.get("OPENAI_API_KEY", os.getenv("OPENAI_API_KEY"))
 except Exception:
     api_key = os.getenv("OPENAI_API_KEY")
 
-# Make API key available to other Python modules
 if api_key:
     os.environ["OPENAI_API_KEY"] = api_key
 
@@ -24,119 +21,344 @@ from openai import OpenAI, OpenAIError
 from vector_store import search_documents
 from retriever import ingest_knowledge_base
 
-# Page configuration
 st.set_page_config(
-    page_title="AI Fitness Assistant",
+    page_title="GET FIT | Fitness that understands you",
     page_icon="💪",
-    layout="centered"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-
 # ----------------------------------
-# CUSTOM UI STYLING
+# GET FIT DESIGN SYSTEM
 # ----------------------------------
 
 st.markdown("""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
-/* Main application background */
+:root {
+    --gf-bg: #09111d;
+    --gf-panel: #111d2b;
+    --gf-panel-soft: #152436;
+    --gf-border: rgba(148, 170, 192, 0.16);
+    --gf-text: #f4f7fb;
+    --gf-muted: #a9b8c8;
+    --gf-teal: #38dbc8;
+    --gf-teal-dark: #1aa99c;
+}
+
+html, body, [class*="css"] {
+    font-family: 'DM Sans', sans-serif;
+}
+
 .stApp {
-    background-color: #141619;
+    color: var(--gf-text);
+    background:
+        radial-gradient(ellipse at 78% 0%, rgba(25, 112, 119, 0.15), transparent 34%),
+        linear-gradient(145deg, #09111d 0%, #0c1725 48%, #0a1420 100%);
 }
 
-/* Sidebar background */
+[data-testid="stHeader"] {
+    background: rgba(9, 17, 29, 0.82);
+}
+
+.main .block-container {
+    max-width: 1450px;
+    padding-top: 1.6rem;
+    padding-bottom: 6rem;
+}
+
+/* Sidebar */
 section[data-testid="stSidebar"] {
-    background-color: #1C2024;
-    border-right: 1px solid #30363D;
+    background: linear-gradient(180deg, #101c2a 0%, #0d1825 100%);
+    border-right: 1px solid var(--gf-border);
 }
 
-/* Main heading */
-h1 {
-    color: #E8EDF2;
-    font-weight: 700;
+section[data-testid="stSidebar"] > div {
+    padding-top: 1.5rem;
 }
 
-/* Section headings */
-h2, h3 {
-    color: #CDB4DB;
+section[data-testid="stSidebar"] h1,
+section[data-testid="stSidebar"] h2,
+section[data-testid="stSidebar"] h3 {
+    color: var(--gf-text);
+    font-family: 'Manrope', sans-serif;
 }
 
-/* General text */
-.stMarkdown p {
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] .stCaption {
+    color: var(--gf-muted);
+}
+
+section[data-testid="stSidebar"] [data-baseweb="select"] > div {
+    background: #17283a;
+    border: 1px solid #2a4055;
+    border-radius: 10px;
+}
+
+section[data-testid="stSidebar"] [data-testid="stSlider"] [role="slider"] {
+    background: var(--gf-teal);
+}
+
+/* Typography */
+h1, h2, h3, h4 {
+    color: var(--gf-text);
+    font-family: 'Manrope', sans-serif;
+    letter-spacing: -0.025em;
+}
+
+p, li {
+    color: #c2ceda;
     line-height: 1.7;
+}
+
+[data-testid="stMarkdownContainer"] strong {
+    color: #f4f7fb;
+}
+
+/* Brand header */
+.gf-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin: 0 0 1.2rem 0;
+}
+
+.gf-brand-mark {
+    width: 43px;
+    height: 43px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #07151b;
+    font-size: 23px;
+    font-weight: 900;
+    background: linear-gradient(145deg, #54f0dc, #1bb5ac);
+    box-shadow: 0 8px 28px rgba(56, 219, 200, 0.18);
+}
+
+.gf-brand-name {
+    color: #f4f7fb;
+    font: 800 21px 'Manrope', sans-serif;
+    letter-spacing: 0.12em;
+    line-height: 1.15;
+}
+
+.gf-brand-tagline {
+    color: #9fb2c4;
+    font-size: 11px;
+    letter-spacing: 0.035em;
+    margin-top: 4px;
+}
+
+/* Hero */
+.gf-hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 340px;
+    padding: 42px 44px;
+    border-radius: 24px;
+    border: 1px solid rgba(142, 190, 197, 0.20);
+    background-image:
+        linear-gradient(90deg, rgba(7, 15, 25, 0.97) 0%, rgba(7, 15, 25, 0.88) 43%, rgba(7, 15, 25, 0.42) 100%),
+        linear-gradient(0deg, rgba(7, 15, 25, 0.48), rgba(7, 15, 25, 0.08)),
+        url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1800&q=85');
+    background-size: cover;
+    background-position: center 48%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-shadow: 0 22px 65px rgba(0, 0, 0, 0.22);
+}
+
+.gf-eyebrow {
+    color: var(--gf-teal);
+    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.19em;
+    margin-bottom: 13px;
+}
+
+.gf-hero h1 {
+    color: #ffffff;
+    font: 800 clamp(38px, 5vw, 62px)/1.05 'Manrope', sans-serif;
+    letter-spacing: -0.055em;
+    margin: 0 0 12px 0;
+}
+
+.gf-hero .gf-hero-tagline {
+    color: #55e5d4;
+    font: 700 clamp(17px, 2vw, 22px) 'Manrope', sans-serif;
+    margin: 0 0 12px 0;
+}
+
+.gf-hero .gf-hero-copy {
+    max-width: 540px;
+    color: #d0d9e2;
+    font-size: 15px;
+    line-height: 1.7;
+    margin: 0;
+}
+
+.gf-hero-foot {
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin-top: 25px;
+}
+
+.gf-pill {
+    border: 1px solid rgba(124, 218, 211, 0.28);
+    background: rgba(9, 25, 36, 0.56);
+    color: #d8f7f2;
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+}
+
+/* Section headers and feature cards */
+.gf-section-kicker {
+    color: var(--gf-teal);
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.17em;
+    margin-bottom: 5px;
+}
+
+.gf-section-title {
+    color: #f4f7fb;
+    font: 750 25px 'Manrope', sans-serif;
+    letter-spacing: -0.035em;
+    margin: 0;
+}
+
+.gf-section-copy {
+    color: #9eafc0;
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: linear-gradient(145deg, rgba(22, 39, 57, 0.94), rgba(15, 29, 44, 0.96));
+    border: 1px solid var(--gf-border);
+    border-radius: 17px;
+}
+
+.gf-card-icon {
+    width: 43px;
+    height: 43px;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    background: rgba(56, 219, 200, 0.11);
+    border: 1px solid rgba(56, 219, 200, 0.17);
+    margin-bottom: 13px;
+}
+
+.gf-card-title {
+    color: #f3f7fa;
+    font: 700 16px 'Manrope', sans-serif;
+    margin-bottom: 5px;
+}
+
+.gf-card-copy {
+    color: #aab9c8;
+    font-size: 12px;
+    line-height: 1.55;
+    min-height: 57px;
 }
 
 /* Buttons */
 .stButton > button {
-    border-radius: 10px;
-    border: 1px solid #A8DADC;
-    transition: 0.2s ease;
+    border-radius: 11px;
+    border: 1px solid rgba(56, 219, 200, 0.34);
+    background: rgba(22, 48, 60, 0.86);
+    color: #eafffc;
+    font-weight: 600;
+    transition: all 0.18s ease;
+    min-height: 42px;
 }
 
 .stButton > button:hover {
-    border-color: #CDB4DB;
-    color: #CDB4DB;
+    border-color: var(--gf-teal);
+    background: rgba(32, 83, 87, 0.92);
+    color: #ffffff;
+    transform: translateY(-1px);
 }
 
-/* Chat input */
+.stButton > button:focus {
+    box-shadow: 0 0 0 0.15rem rgba(56, 219, 200, 0.20);
+}
+
+/* Chat */
 [data-testid="stChatInput"] {
-    border: 1px solid #52676A;
+    border: 1px solid rgba(56, 219, 200, 0.34);
+    border-radius: 16px;
+    background: #142436;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.20);
+}
+
+[data-testid="stChatInput"] textarea {
+    color: #f4f7fb;
+}
+
+[data-testid="stChatMessage"] {
+    background: rgba(18, 32, 48, 0.66);
+    border: 1px solid rgba(148, 170, 192, 0.10);
+    border-radius: 16px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 0.8rem;
+}
+
+[data-testid="stExpander"] {
+    background: rgba(17, 29, 43, 0.8);
+    border: 1px solid var(--gf-border);
     border-radius: 12px;
 }
 
-/* Expanders */
-[data-testid="stExpander"] {
-    border: 1px solid #343B40;
-    border-radius: 10px;
-}
-
-/* Slider accent */
-.stSlider [data-baseweb="slider"] div[role="slider"] {
-    background-color: #A8DADC;
-}
-
-/* Subtle separators */
 hr {
-    border-color: #343B40;
+    border-color: var(--gf-border);
 }
 
+.stAlert {
+    border-radius: 12px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .main .block-container {
+        padding-top: 1rem;
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    .gf-hero {
+        min-height: 300px;
+        padding: 28px 23px;
+        background-position: 60% center;
+    }
+    .gf-brand-name {
+        font-size: 18px;
+    }
+}
 </style>
 """, unsafe_allow_html=True)
 
-
-st.title("💪 AI Fitness Assistant")
-
-st.markdown(
-    """
-    <p style="
-        color: #A8DADC;
-        font-size: 17px;
-        margin-top: -10px;
-    ">
-        Your personalised AI-powered fitness companion.
-    </p>
-    """,
-    unsafe_allow_html=True
-)
-
-st.divider()
-
-
-# Check API key
-try:
-    api_key = st.secrets.get(
-        "OPENAI_API_KEY",
-        os.getenv("OPENAI_API_KEY")
-    )
-except Exception:
-    api_key = os.getenv("OPENAI_API_KEY")
+# ----------------------------------
+# API KEY AND CLIENT
+# ----------------------------------
 
 if not api_key:
     st.error("API key not found. Please check your configuration.")
     st.stop()
 
 client = OpenAI(api_key=api_key)
-
 
 # Initialise knowledge base once per app process
 @st.cache_resource
@@ -152,8 +374,10 @@ except Exception as e:
         "The assistant may use general knowledge only."
     )
 
+# ----------------------------------
+# FITNESS ASSISTANT INSTRUCTIONS
+# ----------------------------------
 
-# Fitness assistant instructions
 SYSTEM_PROMPT = """
 You are an AI Fitness Assistant.
 
@@ -181,77 +405,74 @@ Guidelines:
 """
 
 # ----------------------------------
-# FITNESS PROFILE
+# SESSION STATE
 # ----------------------------------
 
+if "messages" not in st.session_state:
+    st.session_state.messages = []
 
-st.sidebar.markdown(
-    """
-    <div style="padding: 8px 0 14px 0;">
-        <h3 style="color: #A8DADC; margin-bottom: 5px;">
-            🏋️ Fitness Profile
-        </h3>
-        <p style="color: #AEB8C2; font-size: 13px;">
-            Personalise your fitness experience.
-        </p>
+if "suggested_prompt" not in st.session_state:
+    st.session_state.suggested_prompt = None
+
+# ----------------------------------
+# SIDEBAR: FITNESS PROFILE
+# ----------------------------------
+
+with st.sidebar:
+    st.markdown("""
+    <div class="gf-brand-row">
+        <div class="gf-brand-mark">↗</div>
+        <div>
+            <div class="gf-brand-name">GET FIT</div>
+            <div class="gf-brand-tagline">FITNESS THAT UNDERSTANDS YOU</div>
+        </div>
     </div>
-    """,
-    unsafe_allow_html=True
-)
+    """, unsafe_allow_html=True)
 
-st.sidebar.divider()
+    st.divider()
 
+    st.markdown("### Your fitness profile")
+    st.caption("Personalise your fitness experience.")
 
-goal = st.sidebar.selectbox(
-    "Your fitness goal",
-    [
-        "Build muscle",
-        "Lose weight",
-        "Gain weight",
-        "Improve strength",
-        "Improve endurance",
-        "General fitness"
-    ]
-)
+    goal = st.selectbox(
+        "Your fitness goal",
+        [
+            "Build muscle",
+            "Lose weight",
+            "Gain weight",
+            "Improve strength",
+            "Improve endurance",
+            "General fitness"
+        ]
+    )
 
-experience = st.sidebar.selectbox(
-    "Training experience",
-    [
-        "Beginner",
-        "Intermediate",
-        "Advanced"
-    ]
-)
+    experience = st.selectbox(
+        "Training experience",
+        ["Beginner", "Intermediate", "Advanced"]
+    )
 
-equipment = st.sidebar.selectbox(
-    "Available equipment",
-    [
-        "Full gym",
-        "Dumbbells and basic equipment",
-        "Home workouts without equipment"
-    ]
-)
+    equipment = st.selectbox(
+        "Available equipment",
+        [
+            "Full gym",
+            "Dumbbells and basic equipment",
+            "Home workouts without equipment"
+        ]
+    )
 
-workout_days = st.sidebar.slider(
-    "Workout days per week",
-    min_value=1,
-    max_value=7,
-    value=4
-)
+    workout_days = st.slider(
+        "Workout days per week",
+        min_value=1,
+        max_value=7,
+        value=4
+    )
 
-session_duration = st.sidebar.selectbox(
-    "Workout duration",
-    [
-        "30 minutes",
-        "45 minutes",
-        "60 minutes",
-        "90 minutes",
-        "120 minutes"
-    ]
-)
+    session_duration = st.selectbox(
+        "Workout duration",
+        ["30 minutes", "45 minutes", "60 minutes", "90 minutes", "120 minutes"]
+    )
 
-# Create profile context
-fitness_profile = f"""
+    fitness_profile = f"""
 User fitness profile:
 Goal: {goal}
 Experience: {experience}
@@ -260,93 +481,164 @@ Workout frequency: {workout_days} days per week
 Workout duration: {session_duration}
 """
 
+    st.divider()
+    st.markdown("### Conversation")
+    st.caption("Your current chat stays available while this session is open.")
+
+    if st.button("＋  Start a new conversation", use_container_width=True):
+        st.session_state.messages = []
+        st.session_state.suggested_prompt = None
+        st.rerun()
+
+    st.markdown("""
+    <div style="
+        margin-top: 22px;
+        padding: 13px 14px;
+        border: 1px solid rgba(56,219,200,0.17);
+        border-radius: 13px;
+        background: rgba(56,219,200,0.055);
+    ">
+        <div style="color:#43dcca;font-size:11px;font-weight:700;letter-spacing:.12em;">
+            YOUR SPACE
+        </div>
+        <div style="color:#b7c6d4;font-size:12px;line-height:1.6;margin-top:6px;">
+            Build strength, learn healthy habits and make progress at your own pace.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
 # ----------------------------------
-# CONVERSATION MANAGEMENT
+# MAIN BRAND HEADER
 # ----------------------------------
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-    
-st.sidebar.divider()
-st.sidebar.caption("Conversation settings")
-if st.sidebar.button("Clear conversation"):
-    st.session_state.messages = []
-    st.rerun()
-
+st.markdown("""
+<div class="gf-brand-row">
+    <div class="gf-brand-mark">↗</div>
+    <div>
+        <div class="gf-brand-name">GET FIT</div>
+        <div class="gf-brand-tagline">FITNESS THAT UNDERSTANDS YOU</div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 # ----------------------------------
-# WELCOME SCREEN
+# WELCOME / DASHBOARD
 # ----------------------------------
 
 if not st.session_state.messages:
+    st.markdown("""
+    <section class="gf-hero">
+        <div class="gf-eyebrow">YOUR PERSONAL FITNESS COMPANION</div>
+        <h1>GET FIT</h1>
+        <div class="gf-hero-tagline">Fitness that understands you.</div>
+        <p class="gf-hero-copy">
+            Train with purpose. Fuel your body. Build confidence.
+            Get practical, personalised guidance for every stage of your fitness journey.
+        </p>
+        <div class="gf-hero-foot">
+            <span class="gf-pill">✦ Personalised guidance</span>
+            <span class="gf-pill">✦ Workout & nutrition</span>
+            <span class="gf-pill">✦ Strength & confidence</span>
+        </div>
+    </section>
+    """, unsafe_allow_html=True)
 
-    with st.container(border=True):
+    st.markdown("<div style='height:30px'></div>", unsafe_allow_html=True)
 
-        st.markdown(
-            """
-            <div style="text-align: center; padding: 12px 5px;">
-                <div style="font-size: 38px;">🌿</div>
-                <h3 style="color: #A8DADC;">
-                    Welcome to your fitness journey!
-                </h3>
-                <p style="color: #B8C0C8;">
-                    Ask me about workouts, nutrition, recovery
-                    or building a positive relationship with your body.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+    st.markdown("""
+    <div class="gf-section-kicker">EXPLORE YOUR OPTIONS</div>
+    <div class="gf-section-title">How can I help you today?</div>
+    <div class="gf-section-copy">Choose a starting point. Your assistant will tailor the conversation to your profile.</div>
+    """, unsafe_allow_html=True)
 
-        st.markdown("##### ✨ Explore what I can help you with")
+    st.markdown("<div style='height:15px'></div>", unsafe_allow_html=True)
 
-        col1, col2 = st.columns(2)
+    feature_columns = st.columns(4, gap="medium")
 
-        with col1:
-            if st.button("💪 Workout planning", use_container_width=True):
-                st.session_state.suggested_prompt = (
-                    "Help me create a workout routine based on my fitness profile."
+    feature_cards = [
+        {
+            "icon": "🏋️",
+            "title": "Workout Plans",
+            "copy": "Build a practical training routine around your goals, schedule and equipment.",
+            "prompt": "Help me create a workout routine based on my fitness profile."
+        },
+        {
+            "icon": "🥗",
+            "title": "Nutrition",
+            "copy": "Understand protein, balanced meals and nutrition habits that support your goals.",
+            "prompt": "Explain how I can improve my nutrition for my fitness goals."
+        },
+        {
+            "icon": "💚",
+            "title": "Body Confidence",
+            "copy": "Build a healthier relationship with your body while working towards your goals.",
+            "prompt": "How can I build body confidence while working towards my fitness goals?"
+        },
+        {
+            "icon": "🌙",
+            "title": "Recovery",
+            "copy": "Learn about rest, sleep, recovery and sustainable training habits.",
+            "prompt": "How important are recovery and sleep for fitness progress?"
+        }
+    ]
+
+    for column, card in zip(feature_columns, feature_cards):
+        with column:
+            with st.container(border=True):
+                st.markdown(
+                    f"""
+                    <div class="gf-card-icon">{card['icon']}</div>
+                    <div class="gf-card-title">{card['title']}</div>
+                    <div class="gf-card-copy">{card['copy']}</div>
+                    """,
+                    unsafe_allow_html=True
                 )
-                st.rerun()
+                if st.button(
+                    f"Explore {card['title']}  →",
+                    key=f"feature_{card['title']}",
+                    use_container_width=True
+                ):
+                    st.session_state.suggested_prompt = card["prompt"]
+                    st.rerun()
 
-            if st.button("💗 Body confidence", use_container_width=True):
-                st.session_state.suggested_prompt = (
-                    "How can I build body confidence while working towards my fitness goals?"
-                )
-                st.rerun()
+    st.markdown("<div style='height:22px'></div>", unsafe_allow_html=True)
 
-        with col2:
-            if st.button("🥗 Nutrition guidance", use_container_width=True):
-                st.session_state.suggested_prompt = (
-                    "Explain how I can improve my nutrition for my fitness goals."
-                )
-                st.rerun()
+    st.markdown("""
+    <div style="
+        text-align:center;
+        color:#91a5b8;
+        font-size:12px;
+        padding:8px 0 0 0;
+    ">
+        Or start with a question below — your fitness assistant is ready.
+    </div>
+    """, unsafe_allow_html=True)
 
-            if st.button("😴 Recovery & sleep", use_container_width=True):
-                st.session_state.suggested_prompt = (
-                    "How important are recovery and sleep for fitness progress?"
-                )
-                st.rerun()
+else:
+    st.markdown("""
+    <div class="gf-section-kicker">YOUR FITNESS SPACE</div>
+    <div class="gf-section-title">Let's keep making progress.</div>
+    <div class="gf-section-copy">Ask a follow-up or explore another part of your fitness journey.</div>
+    """, unsafe_allow_html=True)
 
-# Display conversation history
+# ----------------------------------
+# CHAT HISTORY
+# ----------------------------------
+
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
 # ----------------------------------
-# CHAT INPUT
+# CHAT INPUT AND AI RESPONSE
 # ----------------------------------
 
-
-typed_input = st.chat_input("Ask your fitness question...")
+typed_input = st.chat_input("Ask GET FIT about workouts, nutrition, recovery or confidence...")
 
 suggested_input = st.session_state.pop("suggested_prompt", None)
-
 user_input = suggested_input or typed_input
 
-
 if user_input:
-
     st.session_state.messages.append(
         {"role": "user", "content": user_input}
     )
@@ -355,11 +647,7 @@ if user_input:
         st.markdown(user_input)
 
     with st.chat_message("assistant"):
-
-        with st.spinner("Thinking..."):
-
-            
-            
+        with st.spinner("GET FIT is thinking..."):
             try:
                 # STEP 1: Retrieve relevant fitness knowledge
                 try:
@@ -385,12 +673,11 @@ if user_input:
                     retrieved_sources = [item[1] for item in filtered_results]
                     similarity_scores = [item[2] for item in filtered_results]
 
-                except Exception as retrieval_error:
+                except Exception:
                     st.warning(
                         "Knowledge retrieval is temporarily unavailable. "
                         "I'll answer using general knowledge."
                     )
-
                     retrieved_docs = []
                     retrieved_sources = []
                     similarity_scores = []
@@ -399,14 +686,10 @@ if user_input:
                 with st.expander("Knowledge sources"):
                     if retrieved_docs:
                         for i, document in enumerate(retrieved_docs):
-                            source = retrieved_sources[i].get(
-                                "source", "Unknown"
-                            )
+                            source = retrieved_sources[i].get("source", "Unknown")
                             score = similarity_scores[i]
-
                             st.caption(
-                                f"Source: {source} | "
-                                f"Relevance score: {score:.4f}"
+                                f"Source: {source} | Relevance score: {score:.4f}"
                             )
                     else:
                         st.caption("No relevant knowledge sources found.")
@@ -448,15 +731,15 @@ if user_input:
                     max_output_tokens=2000
                 )
 
-                # Extract AI response
                 ai_response = response.output_text
 
-                # Check whether the API returned a complete text response
                 if not ai_response or not ai_response.strip():
-
                     if response.status == "incomplete":
-                        reason = getattr(response.incomplete_details, "reason", "unknown")
-
+                        reason = getattr(
+                            response.incomplete_details,
+                            "reason",
+                            "unknown"
+                        )
                         st.warning(
                             f"The response could not be completed. Reason: {reason}. "
                             "Please try asking a shorter or more specific question."
@@ -465,10 +748,8 @@ if user_input:
                         st.warning(
                             "I couldn't generate a response this time. Please try again."
                         )
-
                 else:
                     st.markdown(ai_response)
-
                     st.session_state.messages.append(
                         {
                             "role": "assistant",
@@ -481,4 +762,3 @@ if user_input:
 
             except Exception as e:
                 st.error(f"Unexpected application error: {e}")
-
