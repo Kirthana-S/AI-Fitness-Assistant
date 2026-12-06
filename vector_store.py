@@ -4,20 +4,25 @@ from openai import OpenAI
 from dotenv import load_dotenv
 import os
 
-# Load API key
-load_dotenv()
-client_ai = OpenAI()
+# Project directory
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# Load local environment variables
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-# 1. Connect to persistent database
-client = chromadb.PersistentClient(
-    path="./chroma_db"
-)
+# OpenAI client
+client_ai = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-# 2. Create or retrieve collection
+# Persistent database location
+DB_PATH = os.path.join(BASE_DIR, "chroma_db")
+
+client = chromadb.PersistentClient(path=DB_PATH)
+
+# Create or retrieve collection
 collection = client.get_or_create_collection(
     name="fitness_knowledge"
 )
+
 
 
 def get_existing_ids(ids):

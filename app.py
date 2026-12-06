@@ -1,13 +1,28 @@
+
 import streamlit as st
 import os
 from dotenv import load_dotenv
+
+# Load local environment variables
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+# Read API key from Streamlit Cloud or local environment
+try:
+    api_key = st.secrets.get(
+        "OPENAI_API_KEY",
+        os.getenv("OPENAI_API_KEY")
+    )
+except Exception:
+    api_key = os.getenv("OPENAI_API_KEY")
+
+# Make API key available to other Python modules
+if api_key:
+    os.environ["OPENAI_API_KEY"] = api_key
+
 from openai import OpenAI, OpenAIError
 from vector_store import search_documents
-
-# Load API key
-load_dotenv(
-    dotenv_path=os.path.join(os.path.dirname(__file__), ".env")
-)
+from retriever import ingest_knowledge_base
 
 # Page configuration
 st.set_page_config(
@@ -106,16 +121,37 @@ st.markdown(
 
 st.divider()
 
+
 # Check API key
-api_key = st.secrets.get(
-    "OPENAI_API_KEY",
-    os.getenv("OPENAI_API_KEY")
-)
+try:
+    api_key = st.secrets.get(
+        "OPENAI_API_KEY",
+        os.getenv("OPENAI_API_KEY")
+    )
+except Exception:
+    api_key = os.getenv("OPENAI_API_KEY")
+
 if not api_key:
-    st.error("API key not found. Please check your .env file.")
+    st.error("API key not found. Please check your configuration.")
     st.stop()
 
 client = OpenAI(api_key=api_key)
+
+
+# Initialise knowledge base once per app process
+@st.cache_resource
+def initialize_knowledge_base():
+    ingest_knowledge_base()
+    return True
+
+try:
+    initialize_knowledge_base()
+except Exception as e:
+    st.warning(
+        f"Knowledge base initialization failed: {e}. "
+        "The assistant may use general knowledge only."
+    )
+
 
 # Fitness assistant instructions
 SYSTEM_PROMPT = """
