@@ -1,5 +1,5 @@
 
-# 💪 AI Fitness Assistant
+# GET FIT
 
 ### Your Personalised AI-Powered Fitness Companion
 
@@ -24,11 +24,11 @@ The assistant also incorporates user profiling and body-confidence guidance to s
 
 ### Home Screen
 
-![AI Fitness Assistant Home Screen](screenshots/homescreen.png)
+![GET FIT Home Screen](screenshots/getfit_homescreen.png)
 
 ### AI Conversation
 
-![AI Fitness Assistant AI Convo](screenshots/chat_example.png)
+![GET FIT Convo](screenshots/getfit_chat.png)
 
 
 - **AI-powered conversations:** Ask fitness-related questions using natural language.
